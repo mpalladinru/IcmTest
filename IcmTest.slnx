@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="src/IcmTest.Host/IcmTest.Host.csproj" />
+  <Project Path="src/IcmTest.Migrations/IcmTest.Db.Migrations.csproj" Id="fbdd6dbf-be4d-9777-4312-fde52b28c20b" />
 </Solution>
