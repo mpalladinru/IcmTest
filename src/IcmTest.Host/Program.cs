@@ -7,17 +7,24 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton(_ => new HttpClient
+{
+	BaseAddress = new(builder.Configuration.GetSection("BlocksSources:CommonUrlStart").Get<string>()!)
+});
 
+#region Importers
 var blocksNames = builder.Configuration.GetSection("BlocksSources:BlockChains").Get<string[]>()
 	?? throw new InvalidOperationException("ImportServices configuration is missing.");
 
-foreach (var block in blocksNames)
+foreach (var block in blocksNames)  // TODO: group by branch name for batch requests (https://www.blockcypher.com/dev/#batching)
 {
 	builder.Services.AddSingleton<IHostedService>(sp =>
 		new ImportService(
 			sp.GetRequiredService<ILogger<ImportService>>(),
+			sp.GetRequiredService<HttpClient>(),
 			block));
 }
+#endregion
 
 var app = builder.Build();
 
