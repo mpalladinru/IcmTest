@@ -12,7 +12,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Evolve" Version="3.2.0" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.28" />
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
 	</ItemGroup>
 
 </Project>
