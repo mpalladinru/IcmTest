@@ -1,6 +1,0 @@
-@IcmTest.Host_HostAddress = http://localhost:5195
-
-GET {{IcmTest.Host_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
