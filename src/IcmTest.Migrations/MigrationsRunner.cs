@@ -2,7 +2,7 @@ using EvolveDb;
 using EvolveDb.Dialect;
 using Microsoft.Data.Sqlite;
 
-namespace IcmTest.Db.Migrations;
+namespace IcmTest.Data.Migrations;
 
 public static class MigrationsRunner
 {

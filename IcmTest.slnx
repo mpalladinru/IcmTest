@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="IcmTest.Application/IcmTest.Application.csproj" Id="2e35f178-dc64-403f-a82d-50792200d907" />
+  <Project Path="src/IcmTest.Data/IcmTest.Data.csproj" Id="13c946d2-7feb-4bb4-8b4a-461dc60425bf" />
   <Project Path="src/IcmTest.Host/IcmTest.Host.csproj" />
-  <Project Path="src/IcmTest.Migrations/IcmTest.Db.Migrations.csproj" Id="fbdd6dbf-be4d-9777-4312-fde52b28c20b" />
+  <Project Path="src/IcmTest.Migrations/IcmTest.Data.Migrations.csproj" Id="fbdd6dbf-be4d-9777-4312-fde52b28c20b" />
 </Solution>

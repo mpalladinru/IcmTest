@@ -15,7 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\IcmTest.Migrations\IcmTest.Db.Migrations.csproj" />
+    <ProjectReference Include="..\..\IcmTest.Application\IcmTest.Application.csproj" />
+    <ProjectReference Include="..\IcmTest.Migrations\IcmTest.Data.Migrations.csproj" />
   </ItemGroup>
 
 </Project>
