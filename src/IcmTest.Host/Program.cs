@@ -1,28 +1,31 @@
 using IcmTest.Application;
 using IcmTest.Data.Migrations;
+using Microsoft.Extensions.Caching.Distributed;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var cfg = builder.Configuration.GetSection("BlocksSources");
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
-builder.Services.AddSingleton(_ => new HttpClient
-{
-	BaseAddress = new(builder.Configuration.GetSection("BlocksSources:CommonUrlStart").Get<string>()!)
-});
+builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
+builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(cfg.GetValue<string>("CommonUrlStart")!) });
 
-#region Importers
-var blocksNames = builder.Configuration.GetSection("BlocksSources:BlockChains").Get<string[]>()
+#region Importers setup
+var blocks = cfg.GetSection("BlockChains").Get<string[]>()
 	?? throw new InvalidOperationException("ImportServices configuration is missing.");
 
-foreach (var block in blocksNames)  // TODO: group by branch name for batch requests (https://www.blockcypher.com/dev/#batching)
+foreach (var block in blocks)  // TODO: group by branch name for batch requests (https://www.blockcypher.com/dev/#batching)
 {
 	builder.Services.AddSingleton<IHostedService>(sp =>
 		new ImportService(
 			sp.GetRequiredService<ILogger<ImportService>>(),
 			sp.GetRequiredService<HttpClient>(),
-			block));
+			sp.GetRequiredService<IDistributedCache>(),
+			block,
+			cfg.GetValue<int>("GlobalTimeout")));
 }
 #endregion
 
