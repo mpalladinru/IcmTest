@@ -1,5 +1,7 @@
 using IcmTest.Application;
+using IcmTest.Data;
 using IcmTest.Data.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +14,9 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
 builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
 builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(cfg.GetValue<string>("CommonUrlStart")!) });
+var connectionString = builder.Configuration.GetConnectionString(IcmTestDbContext.ConnectionStringName) 
+	?? throw new InvalidOperationException($"Connection string '{IcmTestDbContext.ConnectionStringName}' is missing.");
+builder.Services.AddDbContextFactory<IcmTestDbContext>(options => options.UseSqlite(connectionString));
 
 #region Importers setup
 var blocks = cfg.GetSection("BlockChains").Get<string[]>()
@@ -24,6 +29,7 @@ foreach (var block in blocks)  // TODO: group by branch name for batch requests 
 			sp.GetRequiredService<ILogger<ImportService>>(),
 			sp.GetRequiredService<HttpClient>(),
 			sp.GetRequiredService<IDistributedCache>(),
+			sp.GetRequiredService<IDbContextFactory<IcmTestDbContext>>(),
 			block,
 			cfg.GetValue<int>("GlobalTimeout")));
 }
@@ -31,8 +37,6 @@ foreach (var block in blocks)  // TODO: group by branch name for batch requests 
 
 var app = builder.Build();
 
-var connectionString = app.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("Connection string 'Default' is missing.");
 MigrationsRunner.Migrate(connectionString, msg => app.Logger.LogInformation("{Message}", msg));
 
 if (app.Environment.IsDevelopment())
