@@ -1,6 +1,7 @@
 using IcmTest.Application;
 using IcmTest.Data;
 using IcmTest.Data.Migrations;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -17,6 +18,10 @@ builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(cfg.GetVal
 var connectionString = builder.Configuration.GetConnectionString(IcmTestDbContext.ConnectionStringName) 
 	?? throw new InvalidOperationException($"Connection string '{IcmTestDbContext.ConnectionStringName}' is missing.");
 builder.Services.AddDbContextFactory<IcmTestDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.AddMediatR(cfg =>
+{
+	cfg.RegisterServicesFromAssemblies([typeof(Program).Assembly, typeof(ImportService).Assembly]);
+});
 
 #region Importers setup
 var blocks = cfg.GetSection("BlockChains").Get<string[]>()
@@ -29,7 +34,7 @@ foreach (var block in blocks)  // TODO: group by branch name for batch requests 
 			sp.GetRequiredService<ILogger<ImportService>>(),
 			sp.GetRequiredService<HttpClient>(),
 			sp.GetRequiredService<IDistributedCache>(),
-			sp.GetRequiredService<IDbContextFactory<IcmTestDbContext>>(),
+			sp.GetRequiredService<IMediator>(),
 			block,
 			cfg.GetValue<int>("GlobalTimeout")));
 }
