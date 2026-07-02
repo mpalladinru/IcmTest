@@ -7,13 +7,13 @@ public class IcmTestDbContext(DbContextOptions<IcmTestDbContext> options) : DbCo
 {
 	public const string ConnectionStringName = "IcmTestDb";
 
-	public DbSet<BlockchainData> BlockchainData => Set<BlockchainData>();
+	public DbSet<BlockchainDataEntity> BlockchainData => Set<BlockchainDataEntity>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
 		base.OnModelCreating(modelBuilder);
 
-		modelBuilder.Entity<BlockchainData>(entity =>
+		modelBuilder.Entity<BlockchainDataEntity>(entity =>
 		{
 			entity.ToTable("blockchain_data");
 

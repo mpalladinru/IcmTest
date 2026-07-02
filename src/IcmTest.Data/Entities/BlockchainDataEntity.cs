@@ -1,6 +1,6 @@
 namespace IcmTest.Data.Entities;
 
-public class BlockchainData
+public class BlockchainDataEntity
 {
 	public string BlockchainName { get; set; } = null!;
 

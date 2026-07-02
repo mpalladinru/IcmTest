@@ -12,7 +12,7 @@ namespace IcmTest.Host.Features
 		private readonly IMediator _mediator = mediator;
 
 		[HttpGet("{name}/{branch}")]
-		[ProducesResponseType(typeof(List<BlockchainData>), 200)]
+		[ProducesResponseType(typeof(List<BlockchainDataEntity>), 200)]
 		public async Task<IActionResult> GetHistory(string name, string branch, CancellationToken cancellationToken)
 		{
 			return Ok(await _mediator.Send(new GetBlockHistoryQuery($"{name}.{branch}", 100), cancellationToken));

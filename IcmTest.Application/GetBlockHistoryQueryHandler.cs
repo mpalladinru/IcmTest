@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IcmTest.Application;
 
-public class GetBlockHistoryQueryHandler(IDbContextFactory<Data.IcmTestDbContext> dbContextFactory) : IRequestHandler<GetBlockHistoryQuery, List<BlockchainData>>
+public class GetBlockHistoryQueryHandler(IDbContextFactory<Data.IcmTestDbContext> dbContextFactory) : IRequestHandler<GetBlockHistoryQuery, List<BlockchainDataEntity>>
 {
 	private readonly IDbContextFactory<Data.IcmTestDbContext> _dbContextFactory = dbContextFactory;
-	public async Task<List<BlockchainData>> Handle(GetBlockHistoryQuery request, CancellationToken cancellationToken)
+	public async Task<List<BlockchainDataEntity>> Handle(GetBlockHistoryQuery request, CancellationToken cancellationToken)
 	{
 		await using var db = _dbContextFactory.CreateDbContext();
 		return await db.BlockchainData
