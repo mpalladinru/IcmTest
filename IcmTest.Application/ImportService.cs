@@ -27,6 +27,16 @@ public class ImportService(
 		var batchName = string.Join(';', _blockchainNames).ToLower();
 		_logger.LogInformation("Starting importer for {BlockChains}.{Branch}", batchName, _blockchainBranch);
 
+		foreach(var b in _blockchainNames)
+		{
+			var last = (await _mediator.Send(new GetBlockHistoryQuery($"{b}.{_blockchainBranch}", 1), cancellationToken)).FirstOrDefault();
+			if (last != null)
+			{
+				using var j = JsonDocument.Parse(last.JsonResponse);
+				_cache.Set(last.BlockchainName, Convert.FromHexString(j.RootElement.GetProperty("hash").GetString()!));
+			}
+		}
+
 		while (!cancellationToken.IsCancellationRequested)
 		{
 			await Task.Delay(timeout, cancellationToken);
@@ -40,22 +50,21 @@ public class ImportService(
 			await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
 			using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
-			JsonElement[] jsonItems = _blockchainNames.Count==1? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
-			foreach (var item in jsonItems)
+			JsonElement[] blocksData = _blockchainNames.Count==1? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
+			foreach (var data in blocksData)
 			{
-				var blockData = item.Deserialize<CommonBlockCypherResponse>()!;
+				var name = data.GetProperty("name").GetString()!;
+				var previousHash = _cache.Get(name);
+				var currentHash = Convert.FromHexString(data.GetProperty("hash").GetString()!);
 
-				var previous = _cache.Get(blockData.Name);
-				var current = Convert.FromHexString(blockData.Hash);
-
-				if (previous?.SequenceEqual(current) != true)
+				if (previousHash?.SequenceEqual(currentHash) != true)
 				{
-					_cache.Set(blockData.Name, current);
-					_logger.LogInformation("New block for {BlockChain} - {BlockHash}", blockData.Name, blockData.Hash);
-					await _mediator.Send(new SaveBlockCommand(blockData.Name, item.GetRawText()), cancellationToken);
+					_cache.Set(name, currentHash);
+					_logger.LogInformation("New block for {BlockChain} - {BlockHash}", name, currentHash);
+					await _mediator.Send(new SaveBlockCommand(name, data.GetRawText()), cancellationToken);
 				}
 				else
-					_logger.LogInformation("No new blocks for {BlockChain}", blockData.Name);
+					_logger.LogInformation("No new blocks for {BlockChain}", name);
 			}
 		}
 	}

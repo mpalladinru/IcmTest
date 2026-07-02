@@ -2,7 +2,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
-namespace IcmTest.Application;
+namespace IcmTest.Application.Handlers;
 
 public class SaveBlockCommandHandler(IDbContextFactory<IcmTestDbContext> dbContextFactory) : IRequestHandler<SaveBlockCommand>
 {

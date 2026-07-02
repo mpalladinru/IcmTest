@@ -2,7 +2,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
-namespace IcmTest.Application;
+namespace IcmTest.Application.Handlers;
 
 public class GetBlockHistoryQueryHandler(IDbContextFactory<Data.IcmTestDbContext> dbContextFactory) : IRequestHandler<GetBlockHistoryQuery, List<BlockchainDataEntity>>
 {
