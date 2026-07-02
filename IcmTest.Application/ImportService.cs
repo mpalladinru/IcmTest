@@ -2,7 +2,7 @@
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace IcmTest.Application;
 
@@ -11,36 +11,51 @@ public class ImportService(
 	HttpClient httpClient,
 	IDistributedCache distributedCache,
 	IMediator mediator,
-	string blockchainName,
+	List<string> blockchainNames,
+	string blockchainBranch,
 	int timeout) : BackgroundService
 {
 	private readonly ILogger<ImportService> _logger = logger;
-	private readonly string _blockchainName = blockchainName[..blockchainName.IndexOf('.')].ToLower();
-	private readonly string _blockchainBranch = blockchainName[(blockchainName.IndexOf('.') + 1)..];
+	private readonly string _blockchainBranch = blockchainBranch;
+	private readonly List<string> _blockchainNames = blockchainNames;
 	private readonly HttpClient _httpClient = httpClient;
 	private readonly IDistributedCache _cache = distributedCache;
 	private readonly IMediator _mediator = mediator;
 
 	protected override async Task ExecuteAsync(CancellationToken cancellationToken)
 	{
-		_logger.LogInformation("Starting importer for {BlockChain}", _blockchainName);
+		var batchName = string.Join(';', _blockchainNames).ToLower();
+		_logger.LogInformation("Starting importer for {BlockChains}.{Branch}", batchName, _blockchainBranch);
 
 		while (!cancellationToken.IsCancellationRequested)
 		{
 			await Task.Delay(timeout, cancellationToken);
-			using var rawResponse = await _httpClient.GetAsync($"{_blockchainName}/{_blockchainBranch}", cancellationToken);
-			var res = (await rawResponse.Content.ReadFromJsonAsync<CommonBlockCypherResponse>(cancellationToken))!;
-			var previous = _cache.Get(res.Name);
-			var current = Convert.FromHexString(res.Hash);
-			if (previous?.SequenceEqual(current) != true)
+			using var rawResponse = await _httpClient.GetAsync($"{batchName}/{_blockchainBranch}", cancellationToken);
+			if ((int)rawResponse.StatusCode == 429)
 			{
-				_cache.Set(res.Name, current);
-				_logger.LogInformation("New block for {BlockChain} - {BlockHash}", _blockchainName, res.Hash);
-				await _mediator.Send(new SaveBlockCommand(blockchainName, await rawResponse.Content.ReadAsStringAsync(cancellationToken)), cancellationToken);
+				_logger.LogWarning("Rate limit exceeded for {BlockChain}.{Branch}", batchName, _blockchainBranch);
+				continue;
 			}
-			else
+
+			await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
+			using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+			JsonElement[] jsonItems = _blockchainNames.Count==1? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
+			foreach (var item in jsonItems)
 			{
-				_logger.LogInformation("No new blocks for {BlockChain}", _blockchainName);
+				var blockData = item.Deserialize<CommonBlockCypherResponse>()!;
+
+				var previous = _cache.Get(blockData.Name);
+				var current = Convert.FromHexString(blockData.Hash);
+
+				if (previous?.SequenceEqual(current) != true)
+				{
+					_cache.Set(blockData.Name, current);
+					_logger.LogInformation("New block for {BlockChain} - {BlockHash}", blockData.Name, blockData.Hash);
+					await _mediator.Send(new SaveBlockCommand(blockData.Name, item.GetRawText()), cancellationToken);
+				}
+				else
+					_logger.LogInformation("No new blocks for {BlockChain}", blockData.Name);
 			}
 		}
 	}

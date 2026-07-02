@@ -7,42 +7,42 @@ using Microsoft.Extensions.Caching.Distributed;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var cfg = builder.Configuration.GetSection("BlocksSources");
+var importCfg = builder.Configuration.GetSection("BlocksSources");
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
 builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
-builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(cfg.GetValue<string>("CommonUrlStart")!) });
+builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(importCfg.GetValue<string>("CommonUrlStart")!) });
+builder.Services.AddMediatR(cfg =>
+{
+	cfg.RegisterServicesFromAssemblies([/*typeof(Program).Assembly, */typeof(ImportService).Assembly]);
+});
+
 var connectionString = builder.Configuration.GetConnectionString(IcmTestDbContext.ConnectionStringName) 
 	?? throw new InvalidOperationException($"Connection string '{IcmTestDbContext.ConnectionStringName}' is missing.");
 builder.Services.AddDbContextFactory<IcmTestDbContext>(options => options.UseSqlite(connectionString));
-builder.Services.AddMediatR(cfg =>
-{
-	cfg.RegisterServicesFromAssemblies([typeof(Program).Assembly, typeof(ImportService).Assembly]);
-});
+MigrationsRunner.Migrate(connectionString/*, msg => app.Logger.LogInformation("{Message}", msg)*/);
 
 #region Importers setup
-var blocks = cfg.GetSection("BlockChains").Get<string[]>()
+var blockchains = importCfg.GetSection("BlockChains").Get<string[]>()
 	?? throw new InvalidOperationException("ImportServices configuration is missing.");
 
-foreach (var block in blocks)  // TODO: group by branch name for batch requests (https://www.blockcypher.com/dev/#batching)
-{
+var blockchainsByBranches = blockchains.GroupBy(bc => bc[(bc.IndexOf('.') + 1)..]).ToDictionary(g => g.Key, g => g.Select(x => x[..x.IndexOf('.')]).ToList());
+foreach(var blockchain in blockchainsByBranches)
 	builder.Services.AddSingleton<IHostedService>(sp =>
 		new ImportService(
 			sp.GetRequiredService<ILogger<ImportService>>(),
 			sp.GetRequiredService<HttpClient>(),
 			sp.GetRequiredService<IDistributedCache>(),
 			sp.GetRequiredService<IMediator>(),
-			block,
-			cfg.GetValue<int>("GlobalTimeout")));
-}
+			blockchain.Value,
+			blockchain.Key,
+			importCfg.GetValue<int>("GlobalTimeout")));
 #endregion
 
 var app = builder.Build();
-
-MigrationsRunner.Migrate(connectionString, msg => app.Logger.LogInformation("{Message}", msg));
 
 if (app.Environment.IsDevelopment())
 {

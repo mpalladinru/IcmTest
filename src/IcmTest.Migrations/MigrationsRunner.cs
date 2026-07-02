@@ -14,6 +14,6 @@ public static class MigrationsRunner
 			EmbeddedResourceAssemblies = [typeof(MigrationsRunner).Assembly],
 			IsEraseDisabled = true,
 		}.Migrate();
-		log!("Database migration completed successfully.");
+		log?.Invoke("Database migration completed successfully.");
 	}
 }
