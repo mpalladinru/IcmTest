@@ -27,7 +27,7 @@ public class ImportService(
 		var batchName = string.Join(';', _blockchainNames).ToLower();
 		_logger.LogInformation("Starting importer for {BlockChains}.{Branch}", batchName, _blockchainBranch);
 
-		foreach(var b in _blockchainNames)
+		foreach (var b in _blockchainNames)
 		{
 			var last = (await _mediator.Send(new GetBlockHistoryQuery($"{b}.{_blockchainBranch}", 1), cancellationToken)).FirstOrDefault();
 			if (last != null)
@@ -45,7 +45,7 @@ public class ImportService(
 				_logger.LogWarning("Rate limit exceeded for {BlockChain}.{Branch}", batchName, _blockchainBranch);
 				continue;
 			}
-			if(!rawResponse.IsSuccessStatusCode)
+			if (!rawResponse.IsSuccessStatusCode)
 			{
 				_logger.LogError("Failed to fetch blocks for {BlockChain}.{Branch} - {StatusCode}", batchName, _blockchainBranch, rawResponse.StatusCode);
 				continue;
@@ -54,7 +54,7 @@ public class ImportService(
 			await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
 			using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
-			JsonElement[] blocksData = _blockchainNames.Count==1? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
+			JsonElement[] blocksData = _blockchainNames.Count == 1 ? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
 			Parallel.ForEach(blocksData, async data =>
 			{
 				var name = data.GetProperty("name").GetString()!;

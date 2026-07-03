@@ -10,7 +10,7 @@ public class SaveBlockCommandHandler(IDbContextFactory<IcmTestDbContext> dbConte
 
 	public async Task Handle(SaveBlockCommand request, CancellationToken cancellationToken)
 	{
-		using var db = _dbContextFactory.CreateDbContext();
+		await using var db = _dbContextFactory.CreateDbContext();
 		db.Add(new Data.Entities.BlockchainDataEntity
 		{
 			BlockchainName = request.BlockName,
