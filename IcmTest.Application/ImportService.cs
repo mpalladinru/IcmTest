@@ -32,8 +32,7 @@ public class ImportService(
 			var last = (await _mediator.Send(new GetBlockHistoryQuery($"{b}.{_blockchainBranch}", 1), cancellationToken)).FirstOrDefault();
 			if (last != null)
 			{
-				using var j = JsonDocument.Parse(last.JsonResponse);
-				_cache.Set(last.BlockchainName, Convert.FromHexString(j.RootElement.GetProperty("hash").GetString()!));
+				_cache.Set(last.Name, Convert.FromHexString(last.Hash));
 			}
 		}
 
@@ -46,12 +45,17 @@ public class ImportService(
 				_logger.LogWarning("Rate limit exceeded for {BlockChain}.{Branch}", batchName, _blockchainBranch);
 				continue;
 			}
+			if(!rawResponse.IsSuccessStatusCode)
+			{
+				_logger.LogError("Failed to fetch blocks for {BlockChain}.{Branch} - {StatusCode}", batchName, _blockchainBranch, rawResponse.StatusCode);
+				continue;
+			}
 
 			await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
 			using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
 			JsonElement[] blocksData = _blockchainNames.Count==1? [document.RootElement] : [.. document.RootElement.EnumerateArray()];
-			foreach (var data in blocksData)
+			Parallel.ForEach(blocksData, async data =>
 			{
 				var name = data.GetProperty("name").GetString()!;
 				var previousHash = _cache.Get(name);
@@ -66,6 +70,7 @@ public class ImportService(
 				else
 					_logger.LogInformation("No new blocks for {BlockChain}", name);
 			}
+			);
 		}
 	}
 }

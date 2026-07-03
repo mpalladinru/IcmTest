@@ -2,7 +2,7 @@
 
 namespace IcmTest.Application;
 
-public class CommonBlockCypherResponse
+public class CommonBlockData
 {
 	[JsonPropertyName("name")]
 	public required string Name { get; init; }
@@ -31,33 +31,43 @@ public class CommonBlockCypherResponse
 	[JsonPropertyName("unconfirmed_count")]
 	public int UnconfirmedCount { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("high_gas_price")]
 	public long? HighGasPrice { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("medium_gas_price")]
 	public long? MediumGasPrice { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("low_gas_price")]
 	public long? LowGasPrice { get; init; }
-
+	
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("high_priority_fee")]
 	public long? HighPriorityFee { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("medium_priority_fee")]
 	public long? MediumPriorityFee { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("low_priority_fee")]
 	public long? LowPriorityFee { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("high_fee_per_kb")]
 	public long? HighFeePerKb { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("medium_fee_per_kb")]
 	public long? MediumFeePerKb { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("low_fee_per_kb")]
 	public long? LowFeePerKb { get; init; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonPropertyName("base_fee")]
 	public long? BaseFee { get; init; }
 
@@ -66,4 +76,7 @@ public class CommonBlockCypherResponse
 
 	[JsonPropertyName("last_fork_hash")]
 	public required string LastForkHash { get; init; }
+
+	[JsonPropertyName("created_at")]
+	public DateTime? CreatedAt { get; set; }
 }
