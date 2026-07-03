@@ -27,14 +27,12 @@ public class ImportService(
 		var batchName = string.Join(';', _blockchainNames).ToLower();
 		_logger.LogInformation("Starting importer for {BlockChains}.{Branch}", batchName, _blockchainBranch);
 
-		foreach (var b in _blockchainNames)
+		Parallel.ForEach(_blockchainNames, async b =>
 		{
 			var last = (await _mediator.Send(new GetBlockHistoryQuery($"{b}.{_blockchainBranch}", 1), cancellationToken)).FirstOrDefault();
 			if (last != null)
-			{
 				_cache.Set(last.Name, Convert.FromHexString(last.Hash));
-			}
-		}
+		});
 
 		while (!cancellationToken.IsCancellationRequested)
 		{
@@ -69,8 +67,7 @@ public class ImportService(
 				}
 				else
 					_logger.LogInformation("No new blocks for {BlockChain}", name);
-			}
-			);
+			});
 		}
 	}
 }
