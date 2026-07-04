@@ -12,9 +12,9 @@ namespace IcmTest.Host.Features
 
 		[HttpGet("{name}/{branch}")]
 		[ProducesResponseType(typeof(IList<CommonBlockData>), 200)]
-		public async Task<IActionResult> GetHistory(string name, string branch, CancellationToken cancellationToken)
+		public async Task<IActionResult> GetHistory(string name, string branch, int? depth, CancellationToken cancellationToken)
 		{
-			return Ok(await _mediator.Send(new GetBlockHistoryQuery($"{name}.{branch}", 100), cancellationToken));
+			return Ok(await _mediator.Send(new GetBlockHistoryQuery($"{name}.{branch}", depth ?? 100), cancellationToken));
 		}
 	}
 }
