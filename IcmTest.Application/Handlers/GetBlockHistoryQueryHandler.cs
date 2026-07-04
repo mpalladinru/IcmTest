@@ -11,8 +11,9 @@ public class GetBlockHistoryQueryHandler(IDbContextFactory<IcmTestDbContext> dbC
 	public async Task<IList<CommonBlockData>> Handle(GetBlockHistoryQuery request, CancellationToken cancellationToken)
 	{
 		await using var db = _dbContextFactory.CreateDbContext();
+
 		var data = await db.BlockchainData
-			.Where(b => b.BlockchainName == request.BlockName)
+			.Where(b => b.BlockchainName.ToUpper() == request.BlockName.ToUpper())
 			.OrderByDescending(b => b.CreatedAt)
 			.Take(request.Depth)
 			.ToListAsync(cancellationToken);
