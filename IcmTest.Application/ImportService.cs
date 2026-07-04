@@ -21,10 +21,11 @@ public class ImportService(
 
 	protected override async Task ExecuteAsync(CancellationToken cancellationToken)
 	{
-		var timeout = TimeSpan.FromMilliseconds(_importSettings.RateLimits.Max(v => (int)v.Key.TotalMilliseconds / v.Value)); // we have different limits for periods, but we take maximum, suggesting service is working continuosly
+		// we have different limits for periods, but we take maximum one, suggesting service is working continuosly
+		var timeout = TimeSpan.FromMilliseconds(_importSettings.RateLimits.Max(v => (int)v.Key.TotalMilliseconds / v.Value));
 		_logger.LogInformation("Import service started with timeout {Timeout}", timeout);
 
-		// group blockchains by branch for batch requests if possible
+		// group blockchains by branch for optimal batch requests if possible
 		var byBranches = _importSettings.BlockChains
 			.GroupBy(b => b[(b.IndexOf('.') + 1)..])
 			.ToDictionary(g => g.Key, g => g.Select(b => b[..b.IndexOf('.')])
@@ -35,39 +36,46 @@ public class ImportService(
 				batches.Add($"{string.Join(';', branch.Value.Skip(a).Take(_importSettings.MaxBatchSize))}/{branch.Key}");
 
 		// cache latest hashes from DB (if exist)
-		Parallel.ForEach(_importSettings.BlockChains, async b =>
+		await Parallel.ForEachAsync(_importSettings.BlockChains, cancellationToken, async (b, ct) =>
 		{
-			var last = (await _mediator.Send(new GetBlockHistoryQuery(b, 1), cancellationToken)).FirstOrDefault();
+			var last = (await _mediator.Send(new GetBlockHistoryQuery(b, 1), ct)).FirstOrDefault();
 			if (last != null)
 				_cache.Set(last.Name, Convert.FromHexString(last.Hash));
 		});
 
+		// main import loop
 		while (!cancellationToken.IsCancellationRequested)
 			foreach (var b in batches)
 			{
 				using var rawResponse = await _httpClient.GetAsync(b.ToLower(), cancellationToken);
 				if (rawResponse.IsSuccessStatusCode)
-				{
-					await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
-					using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-
-					JsonElement[] blocksData = b.Contains(';') ? [.. document.RootElement.EnumerateArray()] : [document.RootElement];	// single block or array can be returned
-					Parallel.ForEach(blocksData, async data =>
+					try
 					{
-						var name = data.GetProperty("name").GetString()!;
-						var previousHash = _cache.Get(name);
-						var currentHash = Convert.FromHexString(data.GetProperty("hash").GetString()!);
+						await using var stream = await rawResponse.Content.ReadAsStreamAsync(cancellationToken);
+						using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
-						if (previousHash?.SequenceEqual(currentHash) != true)
+						// single block or batch can be returned
+						JsonElement[] blocksData = b.Contains(';') ? [.. document.RootElement.EnumerateArray()] : [document.RootElement];
+						await Parallel.ForEachAsync(blocksData, cancellationToken, async (data, ct) =>
 						{
-							_cache.Set(name, currentHash);
-							_logger.LogInformation("New block for {BlockChain} - {BlockHash}", name, currentHash);
-							await _mediator.Send(new SaveBlockCommand(name, data.GetRawText()), cancellationToken);
-						}
-						else
-							_logger.LogInformation("No new blocks for {BlockChain}", name);
-					});
-				}
+							var name = data.GetProperty("name").GetString()!;
+							var previousHash = _cache.Get(name);
+							var currentHash = Convert.FromHexString(data.GetProperty("hash").GetString()!);
+
+							if (previousHash?.SequenceEqual(currentHash) != true)
+							{
+								_cache.Set(name, currentHash);
+								_logger.LogInformation("New block for {BlockChain} - {BlockHash}", name, currentHash);
+								await _mediator.Send(new SaveBlockCommand(name, data.GetRawText()), ct);
+							}
+							else
+								_logger.LogInformation("No new blocks for {BlockChain}", name);
+						});
+					}
+					catch (Exception ex)
+					{
+						_logger.LogError(ex, "Failed to process blocks for {Batch}", b);
+					}
 				else
 					if ((int)rawResponse.StatusCode == 429)
 						_logger.LogWarning("Rate limit exceeded for {Batch}", b);
