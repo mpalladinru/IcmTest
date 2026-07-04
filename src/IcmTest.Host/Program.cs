@@ -7,39 +7,40 @@ using Microsoft.Extensions.Caching.Distributed;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var importCfg = builder.Configuration.GetSection("BlocksSources");
+var connectionString = builder.Configuration.GetConnectionString(IcmTestDbContext.ConnectionStringName)
+	?? throw new InvalidOperationException($"Connection string '{IcmTestDbContext.ConnectionStringName}' is missing.");
+var importCfg = builder.Configuration.GetSection("BlocksSources") 
+	?? throw new InvalidOperationException($"Import settings are missing.");
+var importSettings = importCfg.Get<ImportSettings>()!;
+
+builder.Logging.AddSimpleConsole(options =>
+{
+	options.TimestampFormat = "yyyy-MM-dd HH:mm:ss.fff ";
+	options.UseUtcTimestamp = true;
+});
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
 builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
-builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = new(importCfg.GetValue<string>("CommonUrlStart")!) });
-builder.Services.AddMediatR(cfg =>
-{
-	cfg.RegisterServicesFromAssemblies([/*typeof(Program).Assembly, */typeof(ImportService).Assembly]);
-});
+builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = importSettings.CommonUrlStart });
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies([typeof(ImportService).Assembly]));
 
-var connectionString = builder.Configuration.GetConnectionString(IcmTestDbContext.ConnectionStringName) 
-	?? throw new InvalidOperationException($"Connection string '{IcmTestDbContext.ConnectionStringName}' is missing.");
 builder.Services.AddDbContextFactory<IcmTestDbContext>(options => options.UseSqlite(connectionString));
-MigrationsRunner.Migrate(connectionString/*, msg => app.Logger.LogInformation("{Message}", msg)*/);
+MigrationsRunner.Migrate(connectionString);
 
 #region Importers setup
-var blockchains = importCfg.GetSection("BlockChains").Get<string[]>()
-	?? throw new InvalidOperationException("ImportServices configuration is missing.");
+// such dictionary cannot be binded automatically
+importSettings.RateLimits = importCfg.GetSection("RateLimits").Get<Dictionary<int, int>>()!.ToDictionary(kv => TimeSpan.FromSeconds(kv.Key), kv => kv.Value)!;
 
-var blockchainsByBranches = blockchains.GroupBy(bc => bc[(bc.IndexOf('.') + 1)..]).ToDictionary(g => g.Key, g => g.Select(x => x[..x.IndexOf('.')]).ToList());
-foreach(var blockchain in blockchainsByBranches)
-	builder.Services.AddSingleton<IHostedService>(sp =>
-		new ImportService(
-			sp.GetRequiredService<ILogger<ImportService>>(),
-			sp.GetRequiredService<HttpClient>(),
-			sp.GetRequiredService<IDistributedCache>(),
-			sp.GetRequiredService<IMediator>(),
-			blockchain.Value,
-			blockchain.Key,
-			importCfg.GetValue<int>("GlobalTimeout")));
+builder.Services.AddSingleton<IHostedService>(sp =>
+	new ImportService(
+		sp.GetRequiredService<ILogger<ImportService>>(),
+		sp.GetRequiredService<HttpClient>(),
+		sp.GetRequiredService<IDistributedCache>(),
+		sp.GetRequiredService<IMediator>(),
+		importSettings));
 #endregion
 
 var app = builder.Build();
