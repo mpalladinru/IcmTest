@@ -1,6 +1,9 @@
+using FluentValidation;
 using IcmTest.Application;
+using IcmTest.Application.Validation;
 using IcmTest.Data;
 using IcmTest.Data.Migrations;
+using IcmTest.Host.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -34,7 +37,17 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
 builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
 builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = importSettings.CommonUrlStart });
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies([typeof(ImportService).Assembly]));
+
+#region Validation and MediatR setup
+builder.Services.AddValidatorsFromAssembly(typeof(ImportService).Assembly, ServiceLifetime.Singleton);
+builder.Services.AddMediatR(cfg =>
+{
+	cfg.RegisterServicesFromAssemblies([typeof(ImportService).Assembly]);
+	cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+});
+builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
+builder.Services.AddProblemDetails();
+#endregion
 
 builder.Services.AddDbContextFactory<IcmTestDbContext>(options => options.UseSqlite(connectionString));
 MigrationsRunner.Migrate(connectionString);
@@ -59,6 +72,8 @@ if (app.Environment.IsDevelopment())
 	app.UseSwagger();
 	app.UseSwaggerUI();
 }
+
+app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 app.UseCors(CorsPolicyName);
