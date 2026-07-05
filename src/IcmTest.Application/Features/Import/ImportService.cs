@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
-namespace IcmTest.Application;
+namespace IcmTest.Application.Features.Import;
 
 public class ImportService : BackgroundService
 {

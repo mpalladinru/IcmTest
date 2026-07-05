@@ -1,4 +1,4 @@
-﻿namespace IcmTest.Application;
+﻿namespace IcmTest.Application.Features.Import;
 
 public sealed class ImportSettings
 {

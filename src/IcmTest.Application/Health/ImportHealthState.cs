@@ -1,22 +1,22 @@
-﻿namespace IcmTest.Application.Health;
+﻿using IcmTest.Application.Features.Import;
+
+namespace IcmTest.Application.Health;
 
 /// <summary>
-/// Thread-safe holder for the health of <see cref="ImportService"/>. The background
-/// service writes to it; <see cref="ImportHealthCheck"/> reads from it so the state
-/// can be surfaced through ASP.NET Core's health checks ("/health" endpoint).
+/// Holder for the health of <see cref="ImportService"/> since it's the most important and complex part of project
 /// </summary>
 public class ImportHealthState
 {
-	private sealed record Snapshot(bool IsDegraded, string? Reason);
+	private sealed record HealthState(bool IsDegraded, string? Reason);
 
-	private static readonly Snapshot Healthy = new(false, null);
+	private static readonly HealthState Healthy = new(false, null);
 
-	private Snapshot _current = Healthy;
+	private HealthState _current = Healthy;
 
 	public bool IsDegraded => _current.IsDegraded;
 	public string? Reason => _current.Reason;
 
-	public void ReportDegraded(string reason) => Interlocked.Exchange(ref _current, new Snapshot(true, reason));
+	public void ReportDegraded(string reason) => Interlocked.Exchange(ref _current, new HealthState(true, reason));
 
 	public void ReportHealthy() => Interlocked.Exchange(ref _current, Healthy);
 }
