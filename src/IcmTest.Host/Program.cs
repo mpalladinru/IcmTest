@@ -1,5 +1,6 @@
 using FluentValidation;
 using IcmTest.Application;
+using IcmTest.Application.Health;
 using IcmTest.Application.Validation;
 using IcmTest.Data;
 using IcmTest.Data.Migrations;
@@ -34,7 +35,12 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddHealthChecks();
+
+#region Health check setup
+builder.Services.AddSingleton<ImportHealthState>();
+builder.Services.AddHealthChecks().AddCheck<ImportHealthCheck>("import-service");
+#endregion
+
 builder.Services.AddDistributedMemoryCache();   // replace with real distibuted cache in case of multiple instances
 builder.Services.AddSingleton(_ => new HttpClient { BaseAddress = importSettings.CommonUrlStart });
 
@@ -62,7 +68,8 @@ builder.Services.AddSingleton<IHostedService>(sp =>
 		sp.GetRequiredService<HttpClient>(),
 		sp.GetRequiredService<IDistributedCache>(),
 		sp.GetRequiredService<IMediator>(),
-		importSettings));
+		importSettings,
+		sp.GetRequiredService<ImportHealthState>()));
 #endregion
 
 var app = builder.Build();

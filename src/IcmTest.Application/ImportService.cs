@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using IcmTest.Application.Health;
+using MediatR;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -15,19 +16,22 @@ public class ImportService : BackgroundService
 	private readonly ImportSettings _importSettings;
 	private readonly List<string> _batches = [];
 	private readonly TimeSpan _timeout;
+	private readonly ImportHealthState _healthState;
 
 	public ImportService(
 		ILogger<ImportService> logger,
 		HttpClient httpClient,
 		IDistributedCache distributedCache,
 		IMediator mediator,
-		ImportSettings importSettings)
+		ImportSettings importSettings,
+		ImportHealthState healthState)
 	{
 		_logger = logger;
 		_httpClient = httpClient;
 		_cache = distributedCache;
 		_mediator = mediator;
 		_importSettings = importSettings;
+		_healthState = healthState;
 
 		// we have different limits for periods, but we take maximum one, suggesting service is working continuosly
 		_timeout = TimeSpan.FromMilliseconds(_importSettings.RateLimits.Max(v => (int)v.Key.TotalMilliseconds / v.Value));
@@ -81,16 +85,23 @@ public class ImportService : BackgroundService
 							else
 								_logger.LogInformation("No new blocks for {BlockChain}", name);
 						});
+						_healthState.ReportHealthy();
 					}
 					catch (Exception ex)
 					{
 						_logger.LogError(ex, "Failed to process blocks for {Batch}", b);
+						_healthState.ReportDegraded($"Failed to process blocks for {b}: {ex.Message}");
 					}
 				else
+				{
+					string healthMsg;
 					if ((int)rawResponse.StatusCode == 429)
-						_logger.LogWarning("Rate limit exceeded. Cannot fetch for {Batch}", b);
+						_logger.LogWarning(healthMsg = $"Rate limit exceeded. Cannot fetch for {b}");
 					else
-						_logger.LogError("Failed to fetch blocks for {Batch} - {StatusCode}", b, rawResponse.StatusCode);
+						_logger.LogError(healthMsg = $"Failed to fetch blocks for {b} - {rawResponse.StatusCode}");
+
+					_healthState.ReportDegraded(healthMsg);
+				}
 				await Task.Delay(_timeout, cancellationToken);
 			}
 	}
