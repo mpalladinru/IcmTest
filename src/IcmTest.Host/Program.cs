@@ -19,6 +19,15 @@ builder.Logging.AddSimpleConsole(options =>
 	options.UseUtcTimestamp = true;
 });
 
+const string CorsPolicyName = "DefaultCorsPolicy";
+builder.Services.AddCors(options =>
+	options.AddPolicy(CorsPolicyName, policy =>
+		policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+			  .AllowAnyHeader()
+			  .AllowAnyMethod()
+	)
+);
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -52,8 +61,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-app.UseAuthorization();
+app.UseCors(CorsPolicyName);
 app.MapHealthChecks("/health");
 app.MapControllers();
 
