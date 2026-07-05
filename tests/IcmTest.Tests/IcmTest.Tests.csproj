@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\IcmTest.Application\IcmTest.Application.csproj" />
+    <ProjectReference Include="..\..\src\IcmTest.Application\IcmTest.Application.csproj" />
     <ProjectReference Include="..\..\src\IcmTest.Data\IcmTest.Data.csproj" />
   </ItemGroup>
 
