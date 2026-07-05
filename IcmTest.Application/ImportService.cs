@@ -6,35 +6,45 @@ using System.Text.Json;
 
 namespace IcmTest.Application;
 
-public class ImportService(
-	ILogger<ImportService> logger,
-	HttpClient httpClient,
-	IDistributedCache distributedCache,
-	IMediator mediator,
-	ImportSettings importSettings) : BackgroundService
+public class ImportService : BackgroundService
 {
-	private readonly ILogger<ImportService> _logger = logger;
-	private readonly HttpClient _httpClient = httpClient;
-	private readonly IDistributedCache _cache = distributedCache;
-	private readonly IMediator _mediator = mediator;
-	private readonly ImportSettings _importSettings = importSettings;
+	private readonly ILogger<ImportService> _logger;
+	private readonly HttpClient _httpClient;
+	private readonly IDistributedCache _cache;
+	private readonly IMediator _mediator;
+	private readonly ImportSettings _importSettings;
+	private readonly List<string> _batches = [];
+	private readonly TimeSpan _timeout;
 
-	protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+	public ImportService(
+		ILogger<ImportService> logger,
+		HttpClient httpClient,
+		IDistributedCache distributedCache,
+		IMediator mediator,
+		ImportSettings importSettings)
 	{
+		_logger = logger;
+		_httpClient = httpClient;
+		_cache = distributedCache;
+		_mediator = mediator;
+		_importSettings = importSettings;
+
 		// we have different limits for periods, but we take maximum one, suggesting service is working continuosly
-		var timeout = TimeSpan.FromMilliseconds(_importSettings.RateLimits.Max(v => (int)v.Key.TotalMilliseconds / v.Value));
-		_logger.LogInformation("Import service started with timeout {Timeout}", timeout);
+		_timeout = TimeSpan.FromMilliseconds(_importSettings.RateLimits.Max(v => (int)v.Key.TotalMilliseconds / v.Value));
+		_logger.LogInformation("Import service started with timeout {Timeout}", _timeout);
 
 		// group blockchains by branch for optimal batch requests if possible
 		var byBranches = _importSettings.BlockChains
 			.GroupBy(b => b[(b.IndexOf('.') + 1)..])
 			.ToDictionary(g => g.Key, g => g.Select(b => b[..b.IndexOf('.')])
 			.ToList());
-		List<string> batches = [];
 		foreach (var branch in byBranches)
 			for (int a = 0; a < branch.Value.Count; a += _importSettings.MaxBatchSize)
-				batches.Add($"{string.Join(';', branch.Value.Skip(a).Take(_importSettings.MaxBatchSize))}/{branch.Key}");
+				_batches.Add($"{string.Join(';', branch.Value.Skip(a).Take(_importSettings.MaxBatchSize))}/{branch.Key}");
+	}
 
+	protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+	{
 		// cache latest hashes from DB (if exist)
 		await Parallel.ForEachAsync(_importSettings.BlockChains, cancellationToken, async (b, ct) =>
 		{
@@ -45,7 +55,7 @@ public class ImportService(
 
 		// main import loop
 		while (!cancellationToken.IsCancellationRequested)
-			foreach (var b in batches)
+			foreach (var b in _batches)
 			{
 				using var rawResponse = await _httpClient.GetAsync(b.ToLower(), cancellationToken);
 				if (rawResponse.IsSuccessStatusCode)
@@ -78,10 +88,10 @@ public class ImportService(
 					}
 				else
 					if ((int)rawResponse.StatusCode == 429)
-						_logger.LogWarning("Rate limit exceeded for {Batch}", b);
+						_logger.LogWarning("Rate limit exceeded. Cannot fetch for {Batch}", b);
 					else
 						_logger.LogError("Failed to fetch blocks for {Batch} - {StatusCode}", b, rawResponse.StatusCode);
-				await Task.Delay(timeout, cancellationToken);
+				await Task.Delay(_timeout, cancellationToken);
 			}
 	}
 }
