@@ -1,4 +1,5 @@
 ﻿using IcmTest.Data;
+using IcmTest.Data.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ public class SaveBlockCommandHandler(IDbContextFactory<IcmTestDbContext> dbConte
 	public async Task Handle(SaveBlockCommand request, CancellationToken cancellationToken)
 	{
 		await using var db = _dbContextFactory.CreateDbContext();
-		db.Add(new Data.Entities.BlockchainDataEntity
+		db.Add(new BlockchainDataEntity
 		{
 			BlockchainName = request.BlockName,
 			CreatedAt = DateTime.UtcNow,

@@ -2,7 +2,7 @@
 using IcmTest.Application;
 using IcmTest.Data.Entities;
 
-namespace IcmTest.Tests.Unit;
+namespace IcmTest.Tests;
 
 public class BlockchainDataEntityMapperTests
 {
