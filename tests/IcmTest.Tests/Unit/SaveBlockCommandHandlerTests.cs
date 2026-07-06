@@ -4,7 +4,7 @@ using IcmTest.Data;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
-namespace IcmTest.Tests;
+namespace IcmTest.Tests.Unit;
 
 public class SaveBlockCommandHandlerTests
 {

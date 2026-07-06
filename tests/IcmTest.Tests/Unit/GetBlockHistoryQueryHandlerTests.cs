@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Moq;
 
-namespace IcmTest.Tests;
+namespace IcmTest.Tests.Unit;
 
 public class GetBlockHistoryQueryHandlerTests
 {

@@ -10,6 +10,6 @@
     <Project Path="src/IcmTest.Migrations/IcmTest.Data.Migrations.csproj" Id="fbdd6dbf-be4d-9777-4312-fde52b28c20b" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/IcmTest.Tests/IcmTest.Tests.Unit.csproj" Id="a16aba2b-af9d-4ff8-9858-c5ecefaca007" />
+    <Project Path="tests/IcmTest.Tests/IcmTest.Tests.csproj" Id="a16aba2b-af9d-4ff8-9858-c5ecefaca007" />
   </Folder>
 </Solution>
